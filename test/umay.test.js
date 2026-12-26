@@ -34,6 +34,25 @@ test('sseParser joins lines split across chunks and skips [DONE] and broken line
   assert.deepEqual(seen, [{ a: 1 }, { b: 2 }]);
 });
 
+test('sseParser propagates errors raised by its data handler', () => {
+  const error = new Error('handler failed');
+  const feed = umay.sseParser(() => { throw error; });
+  assert.throws(() => feed('data: {"error":{"message":"failed"}}\n\n'), caught => caught === error);
+});
+
+test('streamChat rejects an in-stream API error even after receiving answer text', async t => {
+  const api = await server(t, (_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: {"choices":[{"delta":{"content":"Yarım yanıt"}}]}\n\n');
+    res.end('data: {"error":{"message":"İstek kesildi"}}\n\n');
+  });
+  const pieces = [];
+  await assert.rejects(umay.streamChat({
+    apiKey: 'k', baseURL: api.baseURL, messages: [], onText: piece => pieces.push(piece),
+  }), /Umay hata bildirdi: İstek kesildi/);
+  assert.deepEqual(pieces, ['Yarım yanıt']);
+});
+
 test('streamChat streams thought and answer, sends the thinking switch and reports the answering model', async t => {
   const api = await server(t, (_req, res) => sse(res, [{ reasoning_content: 'Düşün' }, { reasoning_content: 'üyorum.' }, { content: '**391**' }, { content: ' olur.' }], { model: 'umay-hizli' }));
   const texts = [];

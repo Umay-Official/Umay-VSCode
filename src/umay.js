@@ -77,7 +77,10 @@ function sseParser(onData) {
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
       if (!data || data === '[DONE]') continue;
-      try { onData(JSON.parse(data)); } catch { /* a broken line is skipped */ }
+      let parsed;
+      try { parsed = JSON.parse(data); } catch { /* a broken line is skipped */ continue; }
+      // Handler errors (including an in-stream API error) must reach streamChat.
+      onData(parsed);
     }
   };
 }
